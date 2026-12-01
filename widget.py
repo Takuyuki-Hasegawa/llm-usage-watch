@@ -414,7 +414,7 @@ class Widget(QWidget):
             win.close()
             return
         usage = Path(self.cfg.get("cheap_llm_usage") or DEFAULT_USAGE)
-        self.analysis = win = AnalysisWindow(usage, self.state["lang"], dark=self.th["bg"].lightness() < 128)
+        self.analysis = win = AnalysisWindow(usage, self.state["lang"], self.th)  # 小窓と同じテーマで
         g = QApplication.screenAt(self.frameGeometry().center()) or QApplication.primaryScreen()
         area = g.availableGeometry()
         w, h = win.width(), min(win.height(), area.height() - 40)

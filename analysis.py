@@ -1,56 +1,65 @@
 """無料 API（cheap-llm）の記録 usage.jsonl をグラフで見る窓。小窓の「グラフ」ボタンで開く。
 
-出すもの（期間は 今日／7日／30日）
-- モデルごとの平均の時間と成功率（横棒）
-- 1回ごとの時間（成功は点、失敗は三角）
-- 日ごとの回数（API ごとの積み上げ）
-- 道具ごとの回数（ask・fetch・image・file）
-- 失敗の理由（多い順）
+いちばん大事な点数は「失敗も含めた、1回の答えにかかる時間」。
+  ＝（成功した時間の合計 ＋ 失敗して待った時間の合計）÷ 成功した回数
+cheap-llm は失敗すると次のモデルへ回すので、失敗で待った時間もそのまま待ち時間になるため。
+
+出すもの（期間は 今日／7日／30日。時間を記録している回だけ）
+- 1回の答えにかかる時間（成功した回の時間＋失敗で待った時間の積み上げ）
+- 成功率
+- 数字の表（成功率・成功の平均・失敗の平均・1回の答えにかかる時間・100回答えるのに）
+色・角の丸み・字は、小窓で選んでいるテーマに合わせる。
 """
 from __future__ import annotations
 
 import json
-from collections import Counter, defaultdict
+from collections import defaultdict
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from PySide6.QtCharts import (
-    QAbstractBarSeries, QBarCategoryAxis, QBarSet, QChart, QChartView, QDateTimeAxis, QHorizontalBarSeries, QScatterSeries,
-    QStackedBarSeries, QBarSeries, QValueAxis,
-)
-from PySide6.QtCore import QDateTime, QMargins, Qt, Signal
-from PySide6.QtGui import QColor, QFont, QPainter
+from PySide6.QtCharts import QBarCategoryAxis, QBarSet, QChart, QChartView, QHorizontalStackedBarSeries, QValueAxis
+from PySide6.QtCore import QMargins, Qt, Signal
+from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import (
-    QButtonGroup, QGridLayout, QHBoxLayout, QHeaderView, QLabel, QPushButton, QTableWidget, QTableWidgetItem,
-    QVBoxLayout, QWidget,
+    QButtonGroup, QFrame, QHBoxLayout, QHeaderView, QLabel, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
+PROVIDER = {"groq": "Groq", "gemini": "Gemini", "nvidia": "NVIDIA"}
 TEXT = {
     "ja": {
         "title": "無料 API の分析", "today": "今日", "d7": "7日", "d30": "30日",
-        "speed": "モデルごとの平均の時間（秒）", "each": "1回ごとの時間（秒）", "daily": "日ごとの回数", "tools": "道具ごとの回数",
-        "fails": "失敗の理由", "reason": "理由", "count": "回数", "ok": "成功", "ng": "失敗",
-        "summary": "{} 回・成功 {:.0f}%・平均 {}", "no_ms": "時間の記録はまだありません（2026-12-01 から記録）", "none": "記録がありません",
-        "rate": "{:.0f}%・{}回",
+        "calls": "回数", "ok_rate": "成功率", "per_answer": "1回の答えに",
+        "best": "いちばん待たないのは {}（1回の答えに {}）", "none": "時間の記録がまだありません",
+        "c1": "1回の答えにかかる時間", "c1sub": "失敗して待った時間も入れて、成功1回あたりにならしたもの。短いほどよい",
+        "seg_ok": "成功した回の時間", "seg_ng": "失敗で待った時間",
+        "c2": "成功率", "c2sub": "何回に1回失敗するか",
+        "table": "数字", "cols": ["モデル", "成功率", "成功の平均", "失敗の平均", "1回の答えに", "100回答えるのに"],
+        "no_answer": "答えなし", "sec": "{:.1f}秒", "min": "約{:.0f}分", "count": "{}/{}回",
+        "note": "時間を記録している回だけで計算（2026-12-01 から）。回数が少ないうちは、ぶれが大きい",
     },
     "en": {
         "title": "Free API analysis", "today": "Today", "d7": "7 days", "d30": "30 days",
-        "speed": "Average time by model (s)", "each": "Time per call (s)", "daily": "Calls per day", "tools": "Calls per tool",
-        "fails": "Failure reasons", "reason": "Reason", "count": "Count", "ok": "ok", "ng": "failed",
-        "summary": "{} calls · {:.0f}% ok · avg {}", "no_ms": "No timing data yet", "none": "No records",
-        "rate": "{:.0f}%·{}",
+        "calls": "Calls", "ok_rate": "Success", "per_answer": "Per answer",
+        "best": "Least waiting: {} ({} per answer)", "none": "No timing data yet",
+        "c1": "Time per answer", "c1sub": "Includes time wasted on failures, per successful answer. Shorter is better",
+        "seg_ok": "Time of successful calls", "seg_ng": "Time wasted on failures",
+        "c2": "Success rate", "c2sub": "How often a call fails",
+        "table": "Numbers", "cols": ["Model", "Success", "Avg ok", "Avg fail", "Per answer", "100 answers"],
+        "no_answer": "no answer", "sec": "{:.1f}s", "min": "~{:.0f} min", "count": "{}/{}",
+        "note": "Only calls with timing data (since 2026-12-01). Small samples vary a lot",
     },
 }
-PROVIDER_COLOR = {"groq": "#ff7d46", "gemini": "#6ea0ff", "nvidia": "#78c85a"}
-TOOL_NAMES = {"ask": "ask", "fetch": "fetch", "image": "image", "file": "file", "": "未記録"}
 
 
-def short(model: str) -> str:
-    return model.split("/")[-1]
+def name_of(provider: str, model: str) -> str:
+    """会社の名前を先に。モデル名は短く"""
+    m = model.split("/")[-1]
+    for cut in ("gemini-", "-super-vl-120b-a12b"):
+        m = m.replace(cut, "")
+    return f"{PROVIDER.get(provider, provider)}（{m}）"
 
 
 def load(path: Path, days: int | None):
-    """期間の中の記録。days が None なら今日だけ"""
     if not path.exists():
         return []
     now = datetime.now().astimezone()
@@ -59,23 +68,32 @@ def load(path: Path, days: int | None):
     for line in path.read_text(encoding="utf-8", errors="ignore").splitlines():
         try:
             r = json.loads(line)
-            r["_t"] = datetime.fromisoformat(r["t"].replace("Z", "+00:00")).astimezone()
+            t = datetime.fromisoformat(r["t"].replace("Z", "+00:00")).astimezone()
         except Exception:
             continue
-        if r["_t"] >= start:
+        if t >= start and r.get("ms") is not None:  # 時間を記録している回だけ
             out.append(r)
     return out
 
 
-def reason(r) -> str:
-    if r.get("err"):
-        e = r["err"]
-        if "時間切れ" in e:
-            return "時間切れ"
-        if r.get("status"):
-            return f"{r['status']}（{r.get('provider', '')}）"
-        return e[:40]
-    return f"{r.get('status', '?')}（{r.get('provider', '')}）"
+def score(rs):
+    """モデルごとの数字。per_answer は失敗も含めた1回の答えにかかる時間（秒）。答えが出ていなければ None"""
+    by = defaultdict(list)
+    for r in rs:
+        by[(r.get("provider", ""), r.get("model", ""))].append(r)
+    rows = []
+    for (p, m), xs in by.items():
+        ok = [x["ms"] / 1000 for x in xs if x.get("ok")]
+        ng = [x["ms"] / 1000 for x in xs if not x.get("ok")]
+        rows.append({
+            "provider": p, "name": name_of(p, m), "n": len(xs), "ok": len(ok), "fail": len(ng),
+            "rate": len(ok) / len(xs), "ok_avg": sum(ok) / len(ok) if ok else None, "ng_avg": sum(ng) / len(ng) if ng else None,
+            "ok_part": sum(ok) / len(ok) if ok else 0, "ng_part": sum(ng) / len(ok) if ok else sum(ng),
+            "per_answer": (sum(ok) + sum(ng)) / len(ok) if ok else None,
+        })
+    # 待たない順。答えが出ていないものはいちばん後ろ
+    rows.sort(key=lambda r: (r["per_answer"] is None, r["per_answer"] or 0))
+    return rows
 
 
 class AnalysisWindow(QWidget):
@@ -85,18 +103,24 @@ class AnalysisWindow(QWidget):
         super().closeEvent(e)
         self.closed.emit()
 
-    def __init__(self, usage_path: Path, lang: str = "ja", dark: bool = True):
+    def __init__(self, usage_path: Path, lang: str = "ja", theme: dict | None = None):
         super().__init__()
-        self.path, self.lang, self.dark = usage_path, lang, dark
+        self.path = usage_path
         self.T = TEXT.get(lang, TEXT["ja"])
-        self.setWindowTitle(self.T["title"])
-        self.resize(820, 860)
+        self.th = theme
         self.days: int | None = 7
+        self.setWindowTitle(self.T["title"])
+        self.resize(760, 820)
+        self.apply_theme()
 
         root = QVBoxLayout(self)
+        root.setContentsMargins(16, 14, 16, 14)
+        root.setSpacing(10)
         top = QHBoxLayout()
-        self.summary = QLabel()
-        top.addWidget(self.summary, 1)
+        self.headline = QLabel()
+        self.headline.setObjectName("headline")
+        self.headline.setWordWrap(True)
+        top.addWidget(self.headline, 1)
         group = QButtonGroup(self)
         for key, days in (("today", None), ("d7", 7), ("d30", 30)):
             b = QPushButton(self.T[key])
@@ -107,212 +131,250 @@ class AnalysisWindow(QWidget):
             top.addWidget(b)
         root.addLayout(top)
 
-        # 並び：モデルごと（横いっぱい、名前が長いため）／1回ごと・日ごと／道具ごと・失敗の理由
-        grid = QGridLayout()
-        self.views = [QChartView() for _ in range(4)]
-        for v in self.views:
-            v.setRenderHint(QPainter.Antialiasing)
-            v.setMinimumHeight(230)
-        grid.addWidget(self.views[0], 0, 0, 1, 2)
-        grid.addWidget(self.views[1], 1, 0)
-        grid.addWidget(self.views[2], 1, 1)
-        grid.addWidget(self.views[3], 2, 0)
-        box = QVBoxLayout()
-        box.addWidget(QLabel(self.T["fails"]))
-        self.table = QTableWidget(0, 2)
-        self.table.setHorizontalHeaderLabels([self.T["reason"], self.T["count"]])
+        # 大きな数字のカード（回数・成功率・いちばんよいモデルの1回の答えに）
+        cards = QHBoxLayout()
+        self.stats = []
+        for key in ("calls", "ok_rate", "per_answer"):
+            f, big = self.card()
+            lab = QLabel(self.T[key])
+            lab.setObjectName("sub")
+            f.layout().addWidget(lab)
+            f.layout().addWidget(big)
+            self.stats.append(big)
+            cards.addWidget(f)
+        root.addLayout(cards)
+
+        self.view1 = self.chart_card(root, self.T["c1"], self.T["c1sub"], 3)
+        self.view2 = self.chart_card(root, self.T["c2"], self.T["c2sub"], 2)
+        self.view2.setMinimumHeight(120)
+
+        f = QFrame()
+        f.setObjectName("card")
+        lay = QVBoxLayout(f)
+        t = QLabel(self.T["table"])
+        t.setObjectName("cardtitle")
+        lay.addWidget(t)
+        self.table = QTableWidget(0, len(self.T["cols"]))
+        self.table.setHorizontalHeaderLabels(self.T["cols"])
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
         self.table.verticalHeader().setVisible(False)
-        box.addWidget(self.table)
-        grid.addLayout(box, 2, 1)
-        root.addLayout(grid, 1)
+        self.table.setShowGrid(False)
+        self.table.setFocusPolicy(Qt.NoFocus)
+        self.table.setSelectionMode(QTableWidget.NoSelection)
+        lay.addWidget(self.table)
+        note = QLabel(self.T["note"])
+        note.setObjectName("sub")
+        lay.addWidget(note)
+        root.addWidget(f, 0)
         self.refresh()
 
+    # ---- 見た目（小窓のテーマと同じ色・角・字） ----
+    def col(self, key, a=None) -> str:
+        q = QColor(self.th[key]) if self.th else QColor("#888")
+        if a is not None:
+            q.setAlpha(a)
+        return f"rgba({q.red()},{q.green()},{q.blue()},{q.alpha()})"
+
+    def apply_theme(self):
+        th = self.th or {"radius": 14, "font": "Yu Gothic UI"}
+        r = th["radius"]
+        font = th["font"]
+        bg = self.col("bg", 255)
+        self.setStyleSheet(f"""
+            QWidget {{ background: {bg}; color: {self.col('ink')}; font-family: '{font}'; font-size: 10pt; }}
+            QLabel#headline {{ font-size: 13pt; font-weight: bold; }}
+            QLabel#sub {{ color: {self.col('ink2')}; font-size: 9pt; background: transparent; }}
+            QLabel#cardtitle {{ font-size: 11pt; font-weight: bold; background: transparent; }}
+            QLabel#big {{ font-size: 20pt; font-weight: bold; background: transparent; }}
+            QFrame#card {{ background: {self.col('track')}; border: 1px solid {self.col('edge')}; border-radius: {r}px; }}
+            QPushButton {{ background: {self.col('track')}; border: 1px solid {self.col('edge')}; border-radius: {min(r, 12)}px; padding: 4px 14px; }}
+            QPushButton:checked {{ background: {self.col('ok', 110)}; font-weight: bold; }}
+            QTableWidget {{ background: transparent; border: none; }}
+            QHeaderView::section {{ background: transparent; color: {self.col('ink2')}; border: none; padding: 4px; font-size: 9pt; }}
+        """)
+
+    def card(self):
+        f = QFrame()
+        f.setObjectName("card")
+        lay = QVBoxLayout(f)
+        lay.setContentsMargins(14, 10, 14, 10)
+        big = QLabel("—")
+        big.setObjectName("big")
+        return f, big
+
+    def chart_card(self, root, title, sub, stretch):
+        f = QFrame()
+        f.setObjectName("card")
+        lay = QVBoxLayout(f)
+        lay.setContentsMargins(14, 10, 14, 6)
+        t = QLabel(title)
+        t.setObjectName("cardtitle")
+        s = QLabel(sub)
+        s.setObjectName("sub")
+        lay.addWidget(t)
+        lay.addWidget(s)
+        v = QChartView()
+        v.setRenderHint(QPainter.Antialiasing)
+        v.setStyleSheet("background: transparent;")
+        v.setMinimumHeight(150)
+        lay.addWidget(v, 1)
+        root.addWidget(f, stretch)
+        return v
+
+    def qc(self, key, a=None) -> QColor:
+        q = QColor(self.th[key]) if self.th else QColor("#888")
+        if a is not None:
+            q.setAlpha(a)
+        return q
+
+    def base_chart(self):
+        c = QChart()
+        c.setBackgroundBrush(QBrush(Qt.transparent))
+        c.setBackgroundPen(QPen(Qt.NoPen))
+        c.setPlotAreaBackgroundVisible(False)
+        c.setMargins(QMargins(0, 0, 0, 0))
+        c.setAnimationOptions(QChart.NoAnimation)
+        c.legend().setLabelColor(self.qc("ink2"))
+        c.legend().setFont(QFont(self.th["font"] if self.th else "Yu Gothic UI", 9))
+        return c
+
+    def style_axes(self, *axes):
+        font = QFont(self.th["font"] if self.th else "Yu Gothic UI", 9)
+        for a in axes:
+            a.setTruncateLabels(False)  # 名前を「…」で切らない
+            a.setLabelsFont(font)
+            a.setLabelsColor(self.qc("ink"))
+            a.setGridLineColor(self.qc("track"))
+            a.setLinePen(QPen(self.qc("edge")))
+
+    def pcol(self, provider) -> QColor:
+        return QColor(self.th["api"].get(provider, self.th["ok"])) if self.th else QColor("#6ea0ff")
+
+    # ---- 中身 ----
     def set_days(self, d):
         self.days = d
         self.refresh()
 
-    # ---- グラフの共通 ----
-    def chart(self, title):
-        c = QChart()
-        c.setTitle(title)
-        c.setTheme(QChart.ChartThemeDark if self.dark else QChart.ChartThemeLight)
-        f = QFont("Yu Gothic UI", 9)
-        c.setTitleFont(QFont("Yu Gothic UI", 10, QFont.Bold))
-        c.legend().setFont(f)
-        c.setMargins(QMargins(4, 4, 4, 4))
-        c.setAnimationOptions(QChart.NoAnimation)
-        return c
-
-    def font_axes(self, *axes):
-        for a in axes:
-            a.setLabelsFont(QFont("Yu Gothic UI", 8))
+    def fmt_s(self, v):
+        return self.T["sec"].format(v) if v is not None else "—"
 
     def refresh(self):
         rs = load(self.path, self.days)
-        ok = [r for r in rs if r.get("ok")]
-        timed = [r for r in ok if r.get("ms") is not None]
-        avg = f"{sum(r['ms'] for r in timed) / len(timed) / 1000:.1f}s" if timed else "—"
-        self.summary.setText(self.T["summary"].format(len(rs), 100 * len(ok) / len(rs) if rs else 0, avg) if rs else self.T["none"])
-        self.views[0].setChart(self.chart_speed(rs))
-        self.views[1].setChart(self.chart_each(rs))
-        self.views[2].setChart(self.chart_daily(rs))
-        self.views[3].setChart(self.chart_tools(rs))
-        fails = Counter(reason(r) for r in rs if r.get("ok") is False)
-        self.table.setRowCount(len(fails))
-        for i, (k, n) in enumerate(fails.most_common()):
-            self.table.setItem(i, 0, QTableWidgetItem(k))
-            it = QTableWidgetItem(str(n))
-            it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
-            self.table.setItem(i, 1, it)
-
-    # モデルごとの平均の時間。名前の横に成功率と回数
-    def chart_speed(self, rs):
-        c = self.chart(self.T["speed"])
-        by = defaultdict(list)
-        for r in rs:
-            by[(r.get("provider", ""), r.get("model", ""))].append(r)
-        rows = []
-        for (p, m), xs in by.items():
-            ms = [x["ms"] for x in xs if x.get("ok") and x.get("ms") is not None]
-            okr = 100 * sum(1 for x in xs if x.get("ok")) / len(xs)
-            # 名前は短く。成功率と回数はかっこの中に
-            rows.append((f"{short(m)}（{self.T['rate'].format(okr, len(xs))}）", round(sum(ms) / len(ms) / 1000, 1) if ms else 0, p))
-        rows.sort(key=lambda x: x[1])
+        rows = score(rs)
+        T = self.T
         if not rows:
-            return c
-        s = QBarSet("")
-        s.setColor(QColor("#6ea0ff"))
-        for _, v, _p in rows:
-            s.append(v)
-        series = QHorizontalBarSeries()
-        series.append(s)
-        series.setLabelsVisible(True)
-        series.setLabelsPosition(QAbstractBarSeries.LabelsOutsideEnd)
+            self.headline.setText(T["none"])
+            for s in self.stats:
+                s.setText("—")
+            self.view1.setChart(self.base_chart())
+            self.view2.setChart(self.base_chart())
+            self.table.setRowCount(0)
+            return
+        best = rows[0]
+        self.headline.setText(T["best"].format(best["name"], self.fmt_s(best["per_answer"])))
+        ok_all = sum(r["ok"] for r in rows)
+        self.stats[0].setText(str(len(rs)))
+        self.stats[1].setText(f"{100 * ok_all / len(rs):.0f}%")
+        self.stats[2].setText(self.fmt_s(best["per_answer"]))
+        self.view1.setChart(self.chart_time(rows))
+        self.view2.setChart(self.chart_rate(rows))
+
+        self.table.setRowCount(len(rows))
+        for i, r in enumerate(rows):
+            per = r["per_answer"]
+            vals = [
+                r["name"], f"{100 * r['rate']:.0f}%（{T['count'].format(r['ok'], r['n'])}）", self.fmt_s(r["ok_avg"]), self.fmt_s(r["ng_avg"]),
+                self.fmt_s(per) if per is not None else T["no_answer"], T["min"].format(per * 100 / 60) if per is not None else "—",
+            ]
+            for j, v in enumerate(vals):
+                it = QTableWidgetItem(v)
+                if j:
+                    it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+                if j == 4:
+                    f = it.font()
+                    f.setBold(True)
+                    it.setFont(f)
+                self.table.setItem(i, j, it)
+        self.table.resizeColumnsToContents()
+        # 表は全部の行が見える高さに（スクロールさせない）
+        h = self.table.horizontalHeader().height() + sum(self.table.rowHeight(i) for i in range(len(rows))) + 6
+        self.table.setFixedHeight(h)
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
+
+    # 1回の答えにかかる時間＝成功した回の時間＋失敗で待った時間（積み上げ）
+    def chart_time(self, rows):
+        c = self.base_chart()
+        rows = list(reversed(rows))  # 横棒は下から並ぶので、待たないものを上にするため逆に
+        ok_set = QBarSet(self.T["seg_ok"])
+        ng_set = QBarSet(self.T["seg_ng"])
+        ok_set.setColor(self.qc("ok"))
+        ok_set.setBorderColor(Qt.transparent)
+        ng_set.setColor(self.qc("high"))
+        ng_set.setBorderColor(Qt.transparent)
+        for r in rows:
+            ok_set.append(round(r["ok_part"], 1))
+            ng_set.append(round(r["ng_part"], 1))
+        series = QHorizontalStackedBarSeries()
+        series.append(ok_set)
+        series.append(ng_set)
+        series.setBarWidth(0.6)
         c.addSeries(series)
         ay = QBarCategoryAxis()
-        ay.append([x[0] for x in rows])
+        ay.append([f"{r['name']}  {self.fmt_s(r['per_answer']) if r['per_answer'] is not None else self.T['no_answer']}" for r in rows])
         ax = QValueAxis()
-        ax.setLabelFormat("%.0f")
         ax.setMin(0)
-        ax.setMax(max(5, max(x[1] for x in rows) * 1.35))
-        self.font_axes(ax, ay)
+        ax.setMax(max(5, max(r["ok_part"] + r["ng_part"] for r in rows) * 1.1))
+        ax.setLabelFormat("%.0f")
+        self.style_axes(ax, ay)
+        ay.setGridLineVisible(False)
         c.addAxis(ay, Qt.AlignLeft)
         c.addAxis(ax, Qt.AlignBottom)
         series.attachAxis(ay)
         series.attachAxis(ax)
-        c.legend().hide()
-        return c
-
-    # 1回ごとの時間。成功は点、失敗は三角
-    def chart_each(self, rs):
-        c = self.chart(self.T["each"])
-        timed = [r for r in rs if r.get("ms") is not None]
-        if not timed:
-            c.setTitle(self.T["each"] + "\n" + self.T["no_ms"])
-            return c
-        ax = QDateTimeAxis()
-        # 20時間の中に収まるなら時刻だけ、何日かにまたがるなら日付と時刻
-        span = max(r["_t"] for r in timed) - min(r["_t"] for r in timed)
-        ax.setFormat("HH:mm" if span < timedelta(hours=20) else "MM/dd HH:mm")
-        ax.setTickCount(5)
-        ay = QValueAxis()
-        ay.setLabelFormat("%.0f")
-        ay.setMin(0)
-        ay.setMax(max(5, max(r["ms"] for r in timed) / 1000 * 1.1))
-        self.font_axes(ax, ay)
-        c.addAxis(ax, Qt.AlignBottom)
-        c.addAxis(ay, Qt.AlignLeft)
-        def add(name, color, xs, size, shape=None):
-            if not xs:
-                return
-            sr = QScatterSeries()
-            sr.setName(name)
-            sr.setColor(QColor(color))
-            sr.setBorderColor(QColor(color))
-            sr.setMarkerSize(size)
-            if shape is not None:
-                sr.setMarkerShape(shape)
-            for r in xs:
-                sr.append(r["_t"].timestamp() * 1000, r["ms"] / 1000)
-            c.addSeries(sr)
-            sr.attachAxis(ax)
-            sr.attachAxis(ay)
-
-        for p in ("groq", "gemini", "nvidia"):
-            add(p, PROVIDER_COLOR[p], [r for r in timed if r.get("provider") == p and r.get("ok")], 7)
-        # 失敗は、どの API でも赤い三角
-        add(self.T["ng"], "#ff5c5c", [r for r in timed if not r.get("ok")], 11, QScatterSeries.MarkerShapeTriangle)
-        times = [r["_t"].timestamp() for r in timed]
-        ax.setRange(QDateTime.fromSecsSinceEpoch(int(min(times)) - 300), QDateTime.fromSecsSinceEpoch(int(max(times)) + 300))
         c.legend().setAlignment(Qt.AlignBottom)
         return c
 
-    # 日ごとの回数（API ごとの積み上げ）
-    def chart_daily(self, rs):
-        c = self.chart(self.T["daily"])
-        if not rs:
-            return c
-        days = sorted({r["_t"].strftime("%m/%d") for r in rs})
-        series = QStackedBarSeries()
-        for p in ("groq", "gemini", "nvidia"):
-            s = QBarSet(p)
-            s.setColor(QColor(PROVIDER_COLOR[p]))
-            cnt = Counter(r["_t"].strftime("%m/%d") for r in rs if r.get("provider") == p)
-            for d in days:
-                s.append(cnt.get(d, 0))
+    # 成功率（会社の色）
+    def chart_rate(self, rows):
+        c = self.base_chart()
+        rows = list(reversed(rows))
+        series = QHorizontalStackedBarSeries()
+        # 1本ずつ会社の色にするため、会社ごとに組を分けて積む（ほかの会社の分は0）
+        for p in PROVIDER:
+            s = QBarSet(PROVIDER[p])
+            s.setColor(self.pcol(p))
+            s.setBorderColor(Qt.transparent)
+            for r in rows:
+                s.append(round(100 * r["rate"]) if r["provider"] == p else 0)
             series.append(s)
+        series.setBarWidth(0.6)
         c.addSeries(series)
-        ax = QBarCategoryAxis()
-        ax.append(days)
-        ay = QValueAxis()
-        ay.setLabelFormat("%.0f")
-        self.font_axes(ax, ay)
-        c.addAxis(ax, Qt.AlignBottom)
+        ay = QBarCategoryAxis()
+        ay.append([f"{r['name']}  {100 * r['rate']:.0f}%" for r in rows])
+        ax = QValueAxis()
+        ax.setRange(0, 100)
+        ax.setLabelFormat("%.0f%%")
+        self.style_axes(ax, ay)
+        ay.setGridLineVisible(False)
         c.addAxis(ay, Qt.AlignLeft)
-        series.attachAxis(ax)
-        series.attachAxis(ay)
-        c.legend().setAlignment(Qt.AlignBottom)
-        return c
-
-    # 道具ごとの回数
-    def chart_tools(self, rs):
-        c = self.chart(self.T["tools"])
-        cnt = Counter(r.get("tool", "") for r in rs)
-        if not cnt:
-            return c
-        keys = [k for k, _ in cnt.most_common()]
-        s = QBarSet("")
-        s.setColor(QColor("#40d6b2"))
-        for k in keys:
-            s.append(cnt[k])
-        series = QBarSeries()
-        series.append(s)
-        series.setLabelsVisible(True)
-        series.setLabelsPosition(QAbstractBarSeries.LabelsOutsideEnd)
-        c.addSeries(series)
-        ax = QBarCategoryAxis()
-        ax.append([TOOL_NAMES.get(k, k) for k in keys])
-        ay = QValueAxis()
-        ay.setLabelFormat("%.0f")
-        ay.setMin(0)
-        ay.setMax(max(cnt.values()) * 1.25)
-        self.font_axes(ax, ay)
         c.addAxis(ax, Qt.AlignBottom)
-        c.addAxis(ay, Qt.AlignLeft)
-        series.attachAxis(ax)
         series.attachAxis(ay)
+        series.attachAxis(ax)
         c.legend().hide()
         return c
 
 
 if __name__ == "__main__":
-    # 試すとき：.venv\Scripts\python.exe analysis.py [画像に書き出すファイル名]
+    # 試すとき：.venv\Scripts\python.exe analysis.py [画像に書き出すファイル名] [テーマ名]
     import sys
+
     from PySide6.QtWidgets import QApplication
 
     app = QApplication(sys.argv)
-    w = AnalysisWindow(Path(__file__).resolve().parent.parent / "cheap-llm-mcp" / "usage.jsonl")
+    from widget import THEMES
+
+    theme = THEMES.get(sys.argv[2] if len(sys.argv) > 2 else "midnight", THEMES["midnight"])
+    w = AnalysisWindow(Path(__file__).resolve().parent.parent / "cheap-llm-mcp" / "usage.jsonl", "ja", theme)
     if len(sys.argv) > 1:
         w.setAttribute(Qt.WA_DontShowOnScreen)  # 画面には出さずに、画像にだけ書き出す
     w.show()
