@@ -20,7 +20,7 @@ It also behaves like a normal window (taskbar, Alt+Tab, click to bring to front)
 | Section | Contents |
 |---|---|
 | Claude | Plan usage against the 5-hour and weekly limits, and time until reset. Tick marks on the bars are the notification thresholds. Green under 60%, yellow 60–80%, red 80% and above |
-| Free APIs | Calls made through cheap-llm-mcp (an MCP server that offloads simple tasks to free LLM APIs). Groq shows the real remaining count returned by the API (1,000/day). Gemini shows usage against a daily estimate. NVIDIA shows calls in the last minute against its per-minute limit |
+| Free APIs | Calls made through [cheap-llm-mcp](https://github.com/Takuyuki-Hasegawa/cheap-llm-mcp) (an MCP server that offloads simple tasks to free LLM APIs). Groq shows the real remaining count returned by the API (1,000/day). Gemini shows usage against a daily estimate. NVIDIA shows calls in the last minute against its per-minute limit |
 
 If you don't use cheap-llm-mcp, the Free APIs section just stays at 0. The Claude section works on its own.
 
