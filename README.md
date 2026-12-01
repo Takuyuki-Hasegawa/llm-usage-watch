@@ -66,6 +66,17 @@ Claude のプランの使用量を出すアプリはほかにもある。多く�
 
    `start.vbs` をダブルクリックする（黒い画面は出ない）。
 
+### Windows の検索・スタートメニューから起動する（任意）
+
+PowerShell で次を流すと、スタートメニューに「LLM Usage Watch」が入る。Windows の検索で「LLM」と打てば出てくる。右クリックで「スタートにピン留め」「タスクバーにピン留め」もできる。アイコン（`icon.ico`）は `make_icon.py` で作り直せる。
+
+```powershell
+$dir = "<このフォルダの場所>"
+$s = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:APPDATA\Microsoft\Windows\Start Menu\Programs\LLM Usage Watch.lnk")
+$s.TargetPath = "$env:WINDIR\System32\wscript.exe"; $s.Arguments = "`"$dir\start.vbs`""
+$s.WorkingDirectory = $dir; $s.IconLocation = "$dir\icon.ico,0"; $s.Save()
+```
+
 ### PC の起動時に自動で立ち上げる（任意）
 
 `Win + R` で `shell:startup` を開き、`start.vbs` のショートカットを置く。
@@ -136,6 +147,7 @@ cheap-llm-mcp ──(1回ごと)────────────────
 | `widget.py` | 小窓（PySide6）。数字を読んで描き、区切りを超えたら通知する |
 | `bridge.mjs` | Claude Code のステータスラインから呼ばれ、`rate_limits` を `plan.json` に書く |
 | `start.vbs` | 黒い画面を出さずに起動する |
+| `icon.ico`・`make_icon.py` | スタートメニューのショートカットのアイコンと、それを作るもの |
 | `config.json` | 設定 |
 
 窓の位置と通知済みの区切りは `%USERPROFILE%\.claude\usage_widget\widget_state.json` に残る。

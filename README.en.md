@@ -66,6 +66,17 @@ If you don't use cheap-llm-mcp, the Free APIs section just stays at 0. The Claud
 
    Double-click `start.vbs` (no console window appears).
 
+### Launch from Windows search / the Start menu (optional)
+
+Run the following in PowerShell to add "LLM Usage Watch" to the Start menu. Type "LLM" in Windows search to find it; right-click to pin it to Start or the taskbar. The icon (`icon.ico`) can be regenerated with `make_icon.py`.
+
+```powershell
+$dir = "<path to this folder>"
+$s = (New-Object -ComObject WScript.Shell).CreateShortcut("$env:APPDATA\Microsoft\Windows\Start Menu\Programs\LLM Usage Watch.lnk")
+$s.TargetPath = "$env:WINDIR\System32\wscript.exe"; $s.Arguments = "`"$dir\start.vbs`""
+$s.WorkingDirectory = $dir; $s.IconLocation = "$dir\icon.ico,0"; $s.Save()
+```
+
 ### Start automatically with Windows (optional)
 
 Press `Win + R`, open `shell:startup`, and put a shortcut to `start.vbs` there.
