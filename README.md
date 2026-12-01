@@ -1,4 +1,4 @@
-# usage_widget
+# llm-usage-watch
 
 日本語 | [English](README.en.md)
 
@@ -36,8 +36,8 @@ Claude のプランの使用量を出すアプリはほかにもある。多く�
 1. ダウンロードする
 
    ```
-   git clone https://github.com/Takuyuki-Hasegawa/usage_widget.git
-   cd usage_widget
+   git clone https://github.com/Takuyuki-Hasegawa/llm-usage-watch.git
+   cd llm-usage-watch
    ```
 
 2. Python の仮想環境を作って、PySide6 を入れる
@@ -55,7 +55,7 @@ Claude のプランの使用量を出すアプリはほかにもある。多く�
    {
      "statusLine": {
        "type": "command",
-       "command": "node C:/path/to/usage_widget/bridge.mjs"
+       "command": "node C:/path/to/llm-usage-watch/bridge.mjs"
      }
    }
    ```
@@ -84,6 +84,7 @@ Claude のプランの使用量を出すアプリはほかにもある。多く�
 - 窓はドラッグで動かせる。位置は次の起動でも残る
 - 右クリック（窓の上、またはタスクバーの右下のアイコン）：前に出す・更新・固定・裏へ・最小化・終了
 - 30秒ごとに読み直す
+- タスクバーと通知領域のアイコンは、使用量のいちばん多いものの色（緑・黄・赤）の丸
 
 ### 言葉と色のテーマ
 

@@ -1,4 +1,4 @@
-# usage_widget
+# llm-usage-watch
 
 [日本語](README.md) | English
 
@@ -36,8 +36,8 @@ If you don't use cheap-llm-mcp, the Free APIs section just stays at 0. The Claud
 1. Clone
 
    ```
-   git clone https://github.com/Takuyuki-Hasegawa/usage_widget.git
-   cd usage_widget
+   git clone https://github.com/Takuyuki-Hasegawa/llm-usage-watch.git
+   cd llm-usage-watch
    ```
 
 2. Create a virtual environment and install PySide6
@@ -55,7 +55,7 @@ If you don't use cheap-llm-mcp, the Free APIs section just stays at 0. The Claud
    {
      "statusLine": {
        "type": "command",
-       "command": "node C:/path/to/usage_widget/bridge.mjs"
+       "command": "node C:/path/to/llm-usage-watch/bridge.mjs"
      }
    }
    ```
@@ -84,6 +84,7 @@ Press `Win + R`, open `shell:startup`, and put a shortcut to `start.vbs` there.
 - Drag to move. The position is remembered
 - Right-click (on the widget or on the tray icon): bring to front, refresh, always on top, send to back, minimize, language, theme, quit
 - Refreshes every 30 seconds
+- The taskbar / tray icon is a single dot colored by the highest usage (green, yellow, red)
 - Each threshold notifies only once until the limit resets
 
 ### Language and themes

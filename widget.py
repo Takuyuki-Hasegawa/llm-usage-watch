@@ -194,21 +194,20 @@ def read_api(cfg):
 
 
 def make_icon(th, color: QColor) -> QIcon:
-    pm = QPixmap(64, 64)
-    pm.fill(Qt.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.Antialiasing)
-    bg = QColor(th["bg"])
-    bg.setAlpha(255)
-    p.setBrush(bg)
-    p.setPen(QPen(th["edge"], 2))
-    p.drawRoundedRect(QRectF(2, 2, 60, 60), 14, 14)
-    p.setPen(Qt.NoPen)
-    p.setBrush(color)
-    for i, h in enumerate((22, 36, 48)):
-        p.drawRoundedRect(QRectF(12 + i * 15, 54 - h, 10, h), 3, 3)
-    p.end()
-    return QIcon(pm)
+    """タスクバー・通知領域のアイコン。使用量のいちばん多いものの色（緑・黄・赤）の丸を1つだけ"""
+    icon = QIcon()
+    for size in (16, 24, 32, 48, 64, 256):
+        pm = QPixmap(size, size)
+        pm.fill(Qt.transparent)
+        p = QPainter(pm)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen)
+        p.setBrush(color)
+        m = size * 0.08
+        p.drawEllipse(QRectF(m, m, size - 2 * m, size - 2 * m))
+        p.end()
+        icon.addPixmap(pm)
+    return icon
 
 
 class Widget(QWidget):
@@ -572,7 +571,13 @@ class Widget(QWidget):
 
 
 def main():
+    # タスクバーで「pythonw.exe」ではなく、このアプリとして扱わせる（Python のマークではなく自分のアイコンを出す）
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Takuyuki-Hasegawa.llm-usage-watch")
+    except Exception:
+        pass
     app = QApplication(sys.argv)
+    app.setApplicationName("llm-usage-watch")
     app.setQuitOnLastWindowClosed(False)
     w = Widget()
     w.show()
