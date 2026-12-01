@@ -1,0 +1,126 @@
+# usage_widget
+
+Claude（Claude Code）のプランの使用量と、無料の LLM API（Groq / Gemini / NVIDIA）の使用量を、デスクトップの小さな窓に出す Windows 用のアプリ。使用量が 20% / 40% / 60% / 80% / 95% を超えると、Windows の通知で知らせる。
+
+A small Windows desktop widget that shows your Claude plan usage (5-hour and weekly limits, read from Claude Code's status line) and free LLM API usage, with notifications at 20/40/60/80/95%.
+
+![使用量の小窓](docs/screenshot.png)
+
+## 見られるもの
+
+| 場所 | 中身 |
+|---|---|
+| Claude | プランの使用量。5時間ごとの上限と1週間の上限に対して何%か、リセットまでの残り時間。バーの上の目盛りが通知の区切り。60% 未満は緑、60〜80% は黄、80% 以上は赤 |
+| 無料 API | cheap-llm-mcp（無料の LLM API に簡単な仕事を任せる MCP サーバー）で呼んだ回数。Groq は API が返す本当の残り回数（1日1000回）、Gemini は1日の目安、NVIDIA は1分あたりの上限に対する直近1分の回数 |
+
+無料 API の欄は、cheap-llm-mcp を使っていなければ 0 回のまま出るだけ。Claude の欄はそれだけで使える。
+
+## 必要なもの
+
+- Windows 10 / 11
+- Python 3.10 以上
+- Node.js 18 以上（Claude Code が入っていれば、すでにある）
+- [Claude Code](https://docs.claude.com/en/docs/claude-code)（Pro / Max などのプランでログインしていること。プランの使用量はステータスラインに渡される `rate_limits` から読む）
+
+## インストール
+
+1. ダウンロードする
+
+   ```
+   git clone https://github.com/Takuyuki-Hasegawa/usage_widget.git
+   cd usage_widget
+   ```
+
+2. Python の仮想環境を作って、PySide6 を入れる
+
+   ```
+   py -m venv .venv
+   .venv\Scripts\python -m pip install -r requirements.txt
+   ```
+
+3. Claude Code のステータスラインに `bridge.mjs` を登録する
+
+   `%USERPROFILE%\.claude\settings.json` に次を足す（パスは自分の置き場所に合わせる）。
+
+   ```json
+   {
+     "statusLine": {
+       "type": "command",
+       "command": "node C:/path/to/usage_widget/bridge.mjs"
+     }
+   }
+   ```
+
+   Claude Code を開くと、画面の下の行に「5時間 ○%・1週間 ○%」が出て、同じ数字が `%USERPROFILE%\.claude\usage_widget\plan.json` に書かれる。
+
+4. 起動する
+
+   `start.vbs` をダブルクリックする（黒い画面は出ない）。
+
+### PC の起動時に自動で立ち上げる（任意）
+
+`Win + R` で `shell:startup` を開き、`start.vbs` のショートカットを置く。
+
+## 使い方
+
+- ふつうの窓と同じ動き：タスクバーにボタンが出る、Alt+Tab で選べる、クリックで前に出る、ほかの窓をクリックすると後ろに隠れる
+- 右上のボタン
+
+  | ボタン | すること |
+  |---|---|
+  | 固定 | 押している間だけ、いつも手前に出す（緑色になる）。もう一度押すと戻る |
+  | 裏へ | 1回だけ、いちばん裏へ送る。クリックすればまた前に出る |
+  | － | 最小化（タスクバーから戻す） |
+
+- 窓はドラッグで動かせる。位置は次の起動でも残る
+- 右クリック（窓の上、またはタスクバーの右下のアイコン）：前に出す・更新・固定・裏へ・最小化・終了
+- 30秒ごとに読み直す
+- 通知は、同じ区切りについてはリセットまで1回だけ出る
+
+## 設定（`config.json`）
+
+```json
+{
+  "thresholds": [20, 40, 60, 80, 95],
+  "limits": {
+    "groq": { "per_day": 1000 },
+    "gemini": { "per_day": 1000, "per_minute": 15 },
+    "nvidia": { "per_minute": 40 }
+  },
+  "refresh_seconds": 30,
+  "cheap_llm_usage": ""
+}
+```
+
+| 項目 | 意味 |
+|---|---|
+| `thresholds` | 通知を出す区切り（%） |
+| `limits` | 無料 API の上限。`per_day`＝1日の回数、`per_minute`＝1分あたりの回数。Groq は API が返す本当の数字を優先する |
+| `refresh_seconds` | 読み直す間隔（秒） |
+| `cheap_llm_usage` | cheap-llm-mcp の `usage.jsonl` の場所。空なら、となりのフォルダの `cheap-llm-mcp/usage.jsonl` |
+
+## 仕組み
+
+```
+Claude Code ──(ステータスライン)──> bridge.mjs ──> ~/.claude/usage_widget/plan.json ─┐
+cheap-llm-mcp ──(1回ごと)──────────────────────> usage.jsonl ──────────────────────┴─> widget.py（小窓・通知）
+```
+
+| ファイル | 役わり |
+|---|---|
+| `widget.py` | 小窓（PySide6）。数字を読んで描き、区切りを超えたら通知する |
+| `bridge.mjs` | Claude Code のステータスラインから呼ばれ、`rate_limits` を `plan.json` に書く |
+| `start.vbs` | 黒い画面を出さずに起動する |
+| `config.json` | 設定 |
+
+窓の位置と通知済みの区切りは `%USERPROFILE%\.claude\usage_widget\widget_state.json` に残る。
+
+## 気をつけること
+
+- Claude の数字は、**Claude Code を開いているときだけ更新される**（ステータスラインが動いているときに書かれるため）。閉じている間は、見出しの横の「更新 ○分前」が古くなっていく
+- Gemini と NVIDIA は残り回数を返さないので、`config.json` の目安に対する割合で出している
+- Windows 専用（窓の重なり順と最小化に Windows の API を使っている）
+
+## License
+
+MIT

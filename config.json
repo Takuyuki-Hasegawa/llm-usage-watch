@@ -1,0 +1,23 @@
+{
+  "thresholds": [
+    20,
+    40,
+    60,
+    80,
+    95
+  ],
+  "limits": {
+    "groq": {
+      "per_day": 1000
+    },
+    "gemini": {
+      "per_day": 1000,
+      "per_minute": 15
+    },
+    "nvidia": {
+      "per_minute": 40
+    }
+  },
+  "refresh_seconds": 30,
+  "cheap_llm_usage": ""
+}
