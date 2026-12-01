@@ -84,6 +84,7 @@ $s.WorkingDirectory = $dir; $s.IconLocation = "$dir\icon.ico,0"; $s.Save()
 ## 使い方
 
 - ふつうの窓と同じ動き：タスクバーにボタンが出る、Alt+Tab で選べる、クリックで前に出る、ほかの窓をクリックすると後ろに隠れる
+- 「無料 API」の横の「グラフ」：無料 API の分析の窓を、小窓のすぐ下（場所がなければ上）に開く。もう一度押すと閉じる。今日／7日／30日で切り替えて、モデルごとの平均の時間と成功率、1回ごとの時間（失敗は赤い三角）、日ごとの回数、道具ごとの回数、失敗の理由を見る
 - 右上のボタン
 
   | ボタン | すること |
@@ -147,6 +148,7 @@ cheap-llm-mcp ──(1回ごと)────────────────
 | `widget.py` | 小窓（PySide6）。数字を読んで描き、区切りを超えたら通知する |
 | `bridge.mjs` | Claude Code のステータスラインから呼ばれ、`rate_limits` を `plan.json` に書く |
 | `start.vbs` | 黒い画面を出さずに起動する |
+| `analysis.py` | 無料 API の分析の窓（Qt Charts）。`python analysis.py 画像.png` で画面に出さずに画像に書き出せる |
 | `icon.ico`・`make_icon.py` | スタートメニューのショートカットのアイコンと、それを作るもの |
 | `config.json` | 設定 |
 

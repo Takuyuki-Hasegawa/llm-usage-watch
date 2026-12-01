@@ -106,7 +106,7 @@ TEXT = {
         "free_api": "無料 API", "today_total": "今日 {}回", "fails": "・失敗 {}",
         "day": "1日", "day_left": "1日・残り {}", "minute": "1分・今日 {}回", "today": "今日", "times": "{}回", "estimate": " 目安",
         "left": "あと{}", "d": "{}日{}時間", "hm": "{}時間{}分", "m": "{}分", "reset_done": "リセット済み",
-        "pin": "固定", "back": "裏へ",
+        "pin": "固定", "back": "裏へ", "graph": "グラフ",
         "m_front": "前に出す", "m_refresh": "更新", "m_pin": "いつも手前に固定", "m_back": "いちばん裏へ送る", "m_min": "最小化",
         "m_lang": "言葉 / Language", "m_theme": "色のテーマ", "m_quit": "終了",
         "n_title": "{} が {}% を超えました", "n_body": "いま {:.0f}%・{}", "n_reset": "{}でリセット", "n_times": "{} / {} 回",
@@ -118,7 +118,7 @@ TEXT = {
         "free_api": "Free APIs", "today_total": "{} today", "fails": " · {} failed",
         "day": "daily", "day_left": "daily · {} left", "minute": "per min · {} today", "today": "today", "times": "{}", "estimate": " est.",
         "left": "{} left", "d": "{}d {}h", "hm": "{}h {}m", "m": "{}m", "reset_done": "reset",
-        "pin": "Pin", "back": "Back",
+        "pin": "Pin", "back": "Back", "graph": "Charts",
         "m_front": "Bring to front", "m_refresh": "Refresh", "m_pin": "Always on top", "m_back": "Send to back", "m_min": "Minimize",
         "m_lang": "言葉 / Language", "m_theme": "Theme", "m_quit": "Quit",
         "n_title": "{} passed {}%", "n_body": "Now {:.0f}% · {}", "n_reset": "resets in {}", "n_times": "{} / {} requests",
@@ -380,6 +380,8 @@ class Widget(QWidget):
             self.send_back()
         elif b == "min":
             self.showMinimized()
+        elif b == "graph":
+            self.toggle_analysis()
         else:
             self.drag = e.globalPosition().toPoint() - self.frameGeometry().topLeft()
 
@@ -402,6 +404,29 @@ class Widget(QWidget):
             self.drag = None
             self.state["pos"] = [self.x(), self.y()]
             self.save_state()
+
+    def toggle_analysis(self):
+        """無料 API のグラフの窓を、小窓のすぐ下（下に場所がなければ上）に開く。もう一度押すと閉じる"""
+        from analysis import AnalysisWindow  # 使うときだけ読む（小窓の起動を遅くしない）
+
+        win = getattr(self, "analysis", None)
+        if win is not None and win.isVisible():
+            win.close()
+            return
+        usage = Path(self.cfg.get("cheap_llm_usage") or DEFAULT_USAGE)
+        self.analysis = win = AnalysisWindow(usage, self.state["lang"], dark=self.th["bg"].lightness() < 128)
+        g = QApplication.screenAt(self.frameGeometry().center()) or QApplication.primaryScreen()
+        area = g.availableGeometry()
+        w, h = win.width(), min(win.height(), area.height() - 40)
+        win.resize(w, h)
+        x = min(max(self.x() + self.W - w, area.left()), area.right() - w)
+        y = self.y() + self.H + 8
+        if y + h > area.bottom():
+            y = max(area.top(), self.y() - h - 40)
+        win.move(x, y)
+        win.closed.connect(self.update)  # 窓の×で閉じたとき、ボタンの色を戻す
+        win.show()
+        self.update()
 
     def save_state(self):
         DIR.mkdir(parents=True, exist_ok=True)
@@ -492,6 +517,14 @@ class Widget(QWidget):
 
         y += 14
         self.text(p, P, y, self.t("free_api"), 10, th["ink"], bold=True)
+        # グラフの窓を開くボタン
+        f = QFont(th["font"], 10)
+        f.setBold(True)
+        p.setFont(f)
+        gx = P + p.fontMetrics().horizontalAdvance(self.t("free_api")) + 8  # 見出しのすぐ右
+        gw = 38 if self.state["lang"] == "ja" else 44
+        win = getattr(self, "analysis", None)
+        self.button(p, "graph", QRectF(gx, y - 14, gw, 18), self.t("graph"), active=bool(win and win.isVisible()))
         total = sum(v["today"] for v in self.api.values())
         fails = sum(v["fail"] for v in self.api.values())
         self.text(p, W - P, y, self.t("today_total", total) + (self.t("fails", fails) if fails else ""), 8, th["ink2"], align=Qt.AlignRight)

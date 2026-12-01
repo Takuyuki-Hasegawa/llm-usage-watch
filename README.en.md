@@ -84,6 +84,7 @@ Press `Win + R`, open `shell:startup`, and put a shortcut to `start.vbs` there.
 ## Usage
 
 - Behaves like a normal window: taskbar button, Alt+Tab, click to bring it to front, other windows cover it
+- "Charts" next to "Free APIs": opens the free-API analysis window just below the widget (above if there is no room). Press again to close. Switch between today / 7 days / 30 days to see average time and success rate per model, time per call (failures as red triangles), calls per day, calls per tool, and failure reasons
 - Buttons at the top right
 
   | Button | Action |
