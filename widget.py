@@ -160,7 +160,7 @@ def read_api(cfg):
     stats = {}
     for k in API_NAMES:
         lim = cfg["limits"].get(k, {})
-        stats[k] = {"today": 0, "fail": 0, "minute": 0, "per_day": lim.get("per_day"), "per_minute": lim.get("per_minute"), "remaining": None}
+        stats[k] = {"today": 0, "fail": 0, "minute": 0, "per_day": lim.get("per_day"), "per_minute": lim.get("per_minute"), "remaining": None, "ms": []}
     if usage.exists():
         for line in usage.read_text(encoding="utf-8", errors="ignore").splitlines():
             try:
@@ -175,6 +175,9 @@ def read_api(cfg):
                 s["today"] += 1
                 if r.get("ok") is False:
                     s["fail"] += 1
+                elif r.get("ms") is not None:
+                    # 成功したときにかかった時間（cheap-llm が ms を記録するようになってから）
+                    s["ms"].append(r["ms"])
             if now - t.timestamp() < 60:
                 s["minute"] += 1
             lim = r.get("limits")
@@ -190,6 +193,8 @@ def read_api(cfg):
         else:
             s["mode"], s["used"], s["limit"] = "none", s["today"], None
         s["pct"] = 100 * s["used"] / s["limit"] if s["limit"] else 0
+        # 今日の平均の時間（秒）と、失敗した回数。小さい字で出す
+        s["avg_s"] = sum(s["ms"]) / len(s["ms"]) / 1000 if s["ms"] else None
     return stats
 
 
@@ -502,6 +507,10 @@ class Widget(QWidget):
                 right, sub = f"{v['used']}/{v['limit']}", self.t("minute", v["today"])
             else:
                 right, sub = self.t("times", v["today"]), self.t("today")
+            if v.get("avg_s") is not None:
+                sub += f" · {v['avg_s']:.1f}s"
+            if v["fail"]:
+                sub += f" · ×{v['fail']}"
             col = self.level(v["pct"]) if v["pct"] >= 60 else th["api"][k]
             self.bar_row(p, y, API_NAMES[k], right, sub, v["pct"], col, dot=th["api"][k])
             y += 32
