@@ -1,10 +1,19 @@
 # usage_widget
 
+日本語 | [English](README.en.md)
+
 Claude（Claude Code）のプランの使用量と、無料の LLM API（Groq / Gemini / NVIDIA）の使用量を、デスクトップの小さな窓に出す Windows 用のアプリ。使用量が 20% / 40% / 60% / 80% / 95% を超えると、Windows の通知で知らせる。
 
-A small Windows desktop widget that shows your Claude plan usage (5-hour and weekly limits, read from Claude Code's status line) and free LLM API usage, with notifications at 20/40/60/80/95%.
-
 ![使用量の小窓](docs/screenshot.png)
+
+## ほかのアプリとのちがい
+
+Claude のプランの使用量を出すアプリはほかにもある。多くは Claude Code のログイン情報（`~/.claude/.credentials.json` のトークン）を読んで、Anthropic の公開されていない窓口に問い合わせている。このアプリは次の2点がちがう。
+
+- **ログイン情報に触らない。** Claude Code がステータスラインに渡す数字（`rate_limits`）を書き出して読むだけ。トークンを読まず、公開されていない窓口も使わない。そのかわり、Claude Code を開いている間だけ更新される
+- **無料の LLM API の使用量も同じ窓で見られる。** Groq・Gemini・NVIDIA に簡単な仕事を任せている人向けに、Claude と無料 API の両方の残りを一度に見られる
+
+ほかに、ふつうの窓と同じ動き（タスクバー・Alt+Tab・クリックで前に出る）に「固定」「裏へ」を足したこと、日本語と英語、6つの色のテーマを切り替えられることも特徴。
 
 ## 見られるもの
 
@@ -75,6 +84,21 @@ A small Windows desktop widget that shows your Claude plan usage (5-hour and wee
 - 窓はドラッグで動かせる。位置は次の起動でも残る
 - 右クリック（窓の上、またはタスクバーの右下のアイコン）：前に出す・更新・固定・裏へ・最小化・終了
 - 30秒ごとに読み直す
+
+### 言葉と色のテーマ
+
+右クリック →「言葉 / Language」で日本語と英語、「色のテーマ」で6つのテーマを切り替えられる。選んだものは次の起動でも残る。
+
+![6つの色のテーマ](docs/themes.png)
+
+| テーマ | 感じ |
+|---|---|
+| ミッドナイト | 落ち着いた濃い紺（最初の設定） |
+| ライト | 白地。明るい壁紙に合う |
+| ネオン | 紫の地に光る水色の棒 |
+| フォレスト | 深い緑。角が丸い |
+| さくら | 淡いピンク |
+| ターミナル | 黒地に緑の等幅文字。角がとがっている |
 - 通知は、同じ区切りについてはリセットまで1回だけ出る
 
 ## 設定（`config.json`）
