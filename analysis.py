@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
     QButtonGroup, QFrame, QHBoxLayout, QHeaderView, QLabel, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
-PROVIDER = {"groq": "Groq", "gemini": "Gemini", "nvidia": "NVIDIA"}
+PROVIDER = {"groq": "Groq", "gemini": "Gemini", "nvidia": "NVIDIA", "cloudflare": "Cloudflare"}
 TEXT = {
     "ja": {
         "title": "無料 API の分析", "today": "今日", "d7": "7日", "d30": "30日",

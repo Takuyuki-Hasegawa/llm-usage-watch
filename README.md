@@ -20,7 +20,7 @@ Claude のプランの使用量を出すアプリはほかにもある。多く�
 | 場所 | 中身 |
 |---|---|
 | Claude | プランの使用量。5時間ごとの上限と1週間の上限に対して何%か、リセットまでの残り時間。バーの上の目盛りが通知の区切り。60% 未満は緑、60〜80% は黄、80% 以上は赤 |
-| 無料 API | [cheap-llm-mcp](https://github.com/Takuyuki-Hasegawa/cheap-llm-mcp)（無料の LLM API に簡単な仕事を任せる MCP サーバー）で呼んだ回数。Groq は API が返す本当の残り回数（1日1000回）、Gemini は1日の目安、NVIDIA は1分あたりの上限に対する直近1分の回数 |
+| 無料 API | [cheap-llm-mcp](https://github.com/Takuyuki-Hasegawa/cheap-llm-mcp)（無料の LLM API に簡単な仕事を任せる MCP サーバー）で呼んだ回数。Groq は API が返す本当の残り回数（1日1000回）、Gemini は1日の目安、NVIDIA は1分あたりの上限に対する直近1分の回数。Cloudflare（画像を作る `cheap_image_generate`）は、1日の無料枠（約250ステップ）に対する今日のステップ数と枚数 |
 
 無料 API の欄は、cheap-llm-mcp を使っていなければ 0 回のまま出るだけ。Claude の欄はそれだけで使える。
 
@@ -122,7 +122,8 @@ $s.WorkingDirectory = $dir; $s.IconLocation = "$dir\icon.ico,0"; $s.Save()
   "limits": {
     "groq": { "per_day": 1000 },
     "gemini": { "per_day": 1000, "per_minute": 15 },
-    "nvidia": { "per_minute": 40 }
+    "nvidia": { "per_minute": 40 },
+    "cloudflare": { "steps_per_day": 250 }
   },
   "refresh_seconds": 30,
   "cheap_llm_usage": ""

@@ -37,12 +37,14 @@ DEFAULT_CONFIG = {
         "groq": {"per_day": 1000},
         "gemini": {"per_day": 1000, "per_minute": 15},
         "nvidia": {"per_minute": 40},
+        # 画像を作る cheap_image_generate。無料枠は1日 1万 Neuron で、FLUX.1 schnell なら合計 250 ステップほど（1枚 6〜8 ステップ）
+        "cloudflare": {"steps_per_day": 250},
     },
     "refresh_seconds": 30,
     "cheap_llm_usage": "",
 }
 
-API_NAMES = {"groq": "Groq", "gemini": "Gemini", "nvidia": "NVIDIA"}
+API_NAMES = {"groq": "Groq", "gemini": "Gemini", "nvidia": "NVIDIA", "cloudflare": "Cloudflare"}
 
 
 def c(hex_: str, a: int = 255) -> QColor:
@@ -58,42 +60,42 @@ THEMES = {
         "name": {"ja": "ミッドナイト", "en": "Midnight"},
         "bg": c("#12141c", 238), "bg2": None, "edge": c("#ffffff", 30), "ink": c("#eceff5"), "ink2": c("#929aac"),
         "track": c("#ffffff", 24), "ok": c("#40d6b2"), "mid": c("#ffbe50"), "high": c("#ff5c5c"),
-        "api": {"groq": c("#ff7d46"), "gemini": c("#6ea0ff"), "nvidia": c("#78c85a")},
+        "api": {"groq": c("#ff7d46"), "gemini": c("#6ea0ff"), "nvidia": c("#78c85a"), "cloudflare": c("#f6b04b")},
         "radius": 14, "bar": 5, "glow": False, "font": "Yu Gothic UI",
     },
     "light": {
         "name": {"ja": "ライト", "en": "Light"},
         "bg": c("#fbfbfd", 245), "bg2": None, "edge": c("#000000", 28), "ink": c("#1d2230"), "ink2": c("#6b7385"),
         "track": c("#000000", 18), "ok": c("#1f9d7a"), "mid": c("#d98a00"), "high": c("#d93a3a"),
-        "api": {"groq": c("#e2602a"), "gemini": c("#3a6fd8"), "nvidia": c("#4f9a2f")},
+        "api": {"groq": c("#e2602a"), "gemini": c("#3a6fd8"), "nvidia": c("#4f9a2f"), "cloudflare": c("#c98a12")},
         "radius": 14, "bar": 5, "glow": False, "font": "Yu Gothic UI",
     },
     "neon": {
         "name": {"ja": "ネオン", "en": "Neon"},
         "bg": c("#0a0614", 245), "bg2": c("#1a0b2e", 245), "edge": c("#ff2bd6", 90), "ink": c("#f5f0ff"), "ink2": c("#a990c9"),
         "track": c("#ffffff", 20), "ok": c("#00f0ff"), "mid": c("#ffe600"), "high": c("#ff2b6e"),
-        "api": {"groq": c("#ff7a1a"), "gemini": c("#7d6bff"), "nvidia": c("#3dff8f")},
+        "api": {"groq": c("#ff7a1a"), "gemini": c("#7d6bff"), "nvidia": c("#3dff8f"), "cloudflare": c("#ffd23d")},
         "radius": 6, "bar": 4, "glow": True, "font": "Yu Gothic UI",
     },
     "forest": {
         "name": {"ja": "フォレスト", "en": "Forest"},
         "bg": c("#13201a", 240), "bg2": c("#0d1712", 240), "edge": c("#a8d5ba", 40), "ink": c("#e8f2ea"), "ink2": c("#8fa99a"),
         "track": c("#ffffff", 22), "ok": c("#8fd694"), "mid": c("#e6c35c"), "high": c("#e8735a"),
-        "api": {"groq": c("#e0915a"), "gemini": c("#7fb3d5"), "nvidia": c("#b5d96a")},
+        "api": {"groq": c("#e0915a"), "gemini": c("#7fb3d5"), "nvidia": c("#b5d96a"), "cloudflare": c("#e6c35c")},
         "radius": 18, "bar": 6, "glow": False, "font": "Yu Gothic UI",
     },
     "sakura": {
         "name": {"ja": "さくら", "en": "Sakura"},
         "bg": c("#fff5f7", 245), "bg2": c("#ffe9ef", 245), "edge": c("#d16a8a", 50), "ink": c("#4a2633"), "ink2": c("#9a6b7a"),
         "track": c("#d16a8a", 28), "ok": c("#e0679a"), "mid": c("#e39a3b"), "high": c("#c62f4f"),
-        "api": {"groq": c("#ef8354"), "gemini": c("#8c7ae6"), "nvidia": c("#6fb37a")},
+        "api": {"groq": c("#ef8354"), "gemini": c("#8c7ae6"), "nvidia": c("#6fb37a"), "cloudflare": c("#d9a441")},
         "radius": 20, "bar": 6, "glow": False, "font": "Yu Gothic UI",
     },
     "terminal": {
         "name": {"ja": "ターミナル", "en": "Terminal"},
         "bg": c("#050805", 245), "bg2": None, "edge": c("#33ff66", 70), "ink": c("#b8ffc8"), "ink2": c("#4fa863"),
         "track": c("#33ff66", 26), "ok": c("#33ff66"), "mid": c("#e6ff33"), "high": c("#ff4f33"),
-        "api": {"groq": c("#33ff66"), "gemini": c("#33ff66"), "nvidia": c("#33ff66")},
+        "api": {"groq": c("#33ff66"), "gemini": c("#33ff66"), "nvidia": c("#33ff66"), "cloudflare": c("#33ff66")},
         "radius": 2, "bar": 4, "glow": True, "font": "Consolas",
     },
 }
@@ -110,7 +112,7 @@ TEXT = {
         "m_front": "前に出す", "m_refresh": "更新", "m_pin": "いつも手前に固定", "m_back": "いちばん裏へ送る", "m_min": "最小化",
         "m_lang": "言葉 / Language", "m_theme": "色のテーマ", "m_quit": "終了",
         "n_title": "{} が {}% を超えました", "n_body": "いま {:.0f}%・{}", "n_reset": "{}でリセット", "n_times": "{} / {} 回",
-        "c5": "Claude 5時間", "c7": "Claude 1週間", "api_today": "{}（今日）",
+        "c5": "Claude 5時間", "c7": "Claude 1週間", "api_today": "{}（今日）", "steps": "画像 {}枚・ステップ",
     },
     "en": {
         "title": "Usage", "claude": "Claude", "updated": "· {}", "now": "now", "min_ago": "{}m ago", "hour_ago": "{}h ago",
@@ -122,7 +124,7 @@ TEXT = {
         "m_front": "Bring to front", "m_refresh": "Refresh", "m_pin": "Always on top", "m_back": "Send to back", "m_min": "Minimize",
         "m_lang": "言葉 / Language", "m_theme": "Theme", "m_quit": "Quit",
         "n_title": "{} passed {}%", "n_body": "Now {:.0f}% · {}", "n_reset": "resets in {}", "n_times": "{} / {} requests",
-        "c5": "Claude 5-hour", "c7": "Claude weekly", "api_today": "{} (today)",
+        "c5": "Claude 5-hour", "c7": "Claude weekly", "api_today": "{} (today)", "steps": "{} images · steps",
     },
 }
 
@@ -160,7 +162,8 @@ def read_api(cfg):
     stats = {}
     for k in API_NAMES:
         lim = cfg["limits"].get(k, {})
-        stats[k] = {"today": 0, "fail": 0, "minute": 0, "per_day": lim.get("per_day"), "per_minute": lim.get("per_minute"), "remaining": None, "ms": []}
+        stats[k] = {"today": 0, "fail": 0, "minute": 0, "per_day": lim.get("per_day"), "per_minute": lim.get("per_minute"), "remaining": None, "ms": [],
+                    "steps_per_day": lim.get("steps_per_day"), "steps": 0}
     if usage.exists():
         for line in usage.read_text(encoding="utf-8", errors="ignore").splitlines():
             try:
@@ -175,6 +178,9 @@ def read_api(cfg):
                 s["today"] += 1
                 if r.get("ok") is False:
                     s["fail"] += 1
+                elif r.get("steps"):
+                    s["steps"] += r["steps"]  # 画像を作ったとき（cheap_image_generate）
+                    s["ms"].append(r.get("ms") or 0)
                 elif r.get("ms") is not None:
                     # 成功したときにかかった時間（cheap-llm が ms を記録するようになってから）
                     s["ms"].append(r["ms"])
@@ -185,7 +191,9 @@ def read_api(cfg):
                 s["per_day"] = lim["limit_requests"]
                 s["remaining"] = lim["remaining_requests"]
     for s in stats.values():
-        if s["per_day"]:
+        if s["steps_per_day"]:
+            s["mode"], s["used"], s["limit"] = "steps", s["steps"], s["steps_per_day"]
+        elif s["per_day"]:
             used = s["per_day"] - s["remaining"] if s["remaining"] is not None else s["today"]
             s["mode"], s["used"], s["limit"] = "day", used, s["per_day"]
         elif s["per_minute"]:
@@ -222,6 +230,7 @@ class Widget(QWidget):
     def __init__(self):
         super().__init__()
         self.cfg = {**DEFAULT_CONFIG, **load_json(CONFIG, {})}
+        self.cfg["limits"] = {**DEFAULT_CONFIG["limits"], **self.cfg.get("limits", {})}  # 新しく足した API の上限も使う
         self.state = load_json(STATE, {"notified": {}, "pos": None})
         self.state.setdefault("pinned", False)
         self.state.setdefault("lang", "ja")
@@ -236,7 +245,7 @@ class Widget(QWidget):
         self.setAttribute(Qt.WA_TranslucentBackground)
         self.setMouseTracking(True)
         self.apply_flags()
-        self.H = 36 + 18 + 2 * 34 + 14 + 22 + 3 * 32 + 6
+        self.H = 36 + 18 + 2 * 34 + 14 + 22 + len(API_NAMES) * 32 + 6
         self.resize(self.W, self.H)
         if self.state.get("pos"):
             self.move(*self.state["pos"])
@@ -538,11 +547,13 @@ class Widget(QWidget):
                 sub = self.t("day_left", v["remaining"]) if v["remaining"] is not None else self.t("day")
             elif v["mode"] == "minute":
                 right, sub = f"{v['used']}/{v['limit']}", self.t("minute", v["today"])
+            elif v["mode"] == "steps":
+                right, sub = f"{v['used']}/{v['limit']}", self.t("steps", v["today"] - v["fail"])
             else:
                 right, sub = self.t("times", v["today"]), self.t("today")
-            if v.get("avg_s") is not None:
+            if v.get("avg_s") is not None and v["mode"] != "steps":  # 画像の行は幅が足りないので出さない
                 sub += f" · {v['avg_s']:.1f}s"
-            if v["fail"]:
+            if v["fail"] and v["mode"] != "steps":
                 sub += f" · ×{v['fail']}"
             col = self.level(v["pct"]) if v["pct"] >= 60 else th["api"][k]
             self.bar_row(p, y, API_NAMES[k], right, sub, v["pct"], col, dot=th["api"][k])

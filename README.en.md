@@ -20,7 +20,7 @@ It also behaves like a normal window (taskbar, Alt+Tab, click to bring to front)
 | Section | Contents |
 |---|---|
 | Claude | Plan usage against the 5-hour and weekly limits, and time until reset. Tick marks on the bars are the notification thresholds. Green under 60%, yellow 60–80%, red 80% and above |
-| Free APIs | Calls made through [cheap-llm-mcp](https://github.com/Takuyuki-Hasegawa/cheap-llm-mcp) (an MCP server that offloads simple tasks to free LLM APIs). Groq shows the real remaining count returned by the API (1,000/day). Gemini shows usage against a daily estimate. NVIDIA shows calls in the last minute against its per-minute limit |
+| Free APIs | Calls made through [cheap-llm-mcp](https://github.com/Takuyuki-Hasegawa/cheap-llm-mcp) (an MCP server that offloads simple tasks to free LLM APIs). Groq shows the real remaining count returned by the API (1,000/day). Gemini shows usage against a daily estimate. NVIDIA shows calls in the last minute against its per-minute limit. Cloudflare (image generation with `cheap_image_generate`) shows today's steps against the free daily budget (about 250 steps) and the number of images |
 
 If you don't use cheap-llm-mcp, the Free APIs section just stays at 0. The Claude section works on its own.
 
@@ -122,7 +122,8 @@ Right-click → "言葉 / Language" to switch between Japanese and English, and 
   "limits": {
     "groq": { "per_day": 1000 },
     "gemini": { "per_day": 1000, "per_minute": 15 },
-    "nvidia": { "per_minute": 40 }
+    "nvidia": { "per_minute": 40 },
+    "cloudflare": { "steps_per_day": 250 }
   },
   "refresh_seconds": 30,
   "cheap_llm_usage": ""
